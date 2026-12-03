@@ -17,7 +17,7 @@
     const q = normalize(state.query);
     const selected = [...state.selected];
     const rows = data.programs.filter(p => {
-      if (q && !normalize(`${p.name}${p.school}${p.schoolCode}${p.standard?.code || ''}`).includes(q)) return false;
+      if (q && !normalize(`${p.name}${p.school}${p.schoolCode}${p.rule116?.code || ''}${p.standard?.code || ''}`).includes(q)) return false;
       if (state.school && p.schoolCode !== state.school) return false;
       if (state.comparison && p.change !== state.comparison) return false;
       if (!selected.length) return true;
@@ -38,9 +38,9 @@
   function rowHtml(p) {
     const change = p.change === 'changed' ? '<span class="change-pill changed">科目有變動</span>' : p.change === 'unmatched' ? '<span class="change-pill unmatched-pill">待核對</span>' : '';
     const old = p.previous ? tags(p.previous.subjects, [], p.removed) : '<span class="unmatched">無對應紀錄</span>';
-    const score = p.standard ? `<button class="standard-button" type="button" data-id="${p.id}"><strong>${escape(p.standard.score)}</strong><small>標準與甄試 ↗</small></button>` : '<span class="score-empty">—</span>';
+    const score = `<button class="standard-button" type="button" data-id="${p.id}"><strong>${p.standard ? escape(p.standard.score) : '116'}</strong><small>${p.standard ? '115 最低標準' : '甄試分則'} ↗</small></button>`;
     const prevLink = p.previous ? `<a class="pdf-link" href="${encodeURI(p.previous.pdf)}#page=${p.previous.page}" data-pdf-program-id="${p.id}" data-pdf-year="115" target="_blank" rel="noopener noreferrer">115 PDF ↗</a>` : '';
-    return `<tr><td data-label="116 校系"><span class="program-name">${escape(p.name)}</span><span class="program-code">${p.schoolCode} · 第 ${Number(p.id.split('-')[1])} 筆${p.standard ? ` · 115 代碼 ${p.standard.code}` : ''}</span>${change}</td><td data-label="學校"><span class="school-name">${escape(p.school)}</span></td><td data-label="116 參採">${tags(p.subjects,p.added)}</td><td data-label="115 參採">${old}</td><td data-label="115 最低標準">${score}</td><td data-label="原始資料"><div class="pdf-links"><a class="pdf-link" href="${encodeURI(p.pdf)}#page=${p.page}" data-pdf-program-id="${p.id}" data-pdf-year="116" target="_blank" rel="noopener noreferrer">116 PDF ↗</a>${prevLink}</div></td></tr>`;
+    return `<tr><td data-label="116 校系"><span class="program-name">${escape(p.name)}</span><span class="program-code">${p.schoolCode} · 116 代碼 ${p.rule116.code}${p.standard ? ` · 115 代碼 ${p.standard.code}` : ''}</span>${change}</td><td data-label="學校"><span class="school-name">${escape(p.school)}</span></td><td data-label="116 參採">${tags(p.subjects,p.added)}</td><td data-label="115 參採">${old}</td><td data-label="標準與甄試">${score}</td><td data-label="原始資料"><div class="pdf-links"><a class="pdf-link" href="${encodeURI(p.pdf)}#page=${p.page}" data-pdf-program-id="${p.id}" data-pdf-year="116" target="_blank" rel="noopener noreferrer">116 PDF ↗</a>${prevLink}</div></td></tr>`;
   }
 
   function chart(id, labels, values) {
@@ -64,25 +64,48 @@
 
   function openStandard(p) {
     const s = p?.standard;
-    if (!s) return;
+    const r = p?.rule116;
+    if (!r) return;
     $('standards-title').textContent = `${p.school} ${p.name}`;
-    const originalName = p.previous && p.previous.name !== s.name ? ` · 115 參採表：${p.previous.name}` : '';
-    $('standards-description').textContent = `115 志願代碼 ${s.code} · 最低標準表第 ${s.page} 頁${originalName}`;
+    $('standards-description').textContent = `116 志願代碼 ${r.code} · 詳細分則第 ${r.detailPage} 頁${s ? ` · 115 志願代碼 ${s.code}` : ' · 115 無對應紀錄'}`;
     const fields = [
-      ['學測成績最低篩選標準', s.score],
-      ['APCS 超額篩選最低標準（級分）', s.apcsLevel],
-      ['APCS 超額篩選標準加權成績', s.apcsScore]
+      ['116 學測成績最低篩選標準', '尚未公告'],
+      ['115 學測成績最低篩選標準', s?.score || '無對應紀錄'],
+      ['115 APCS 超額篩選最低標準（級分）', s?.apcsLevel || '無對應紀錄'],
+      ['115 APCS 超額篩選標準加權成績', s?.apcsScore || '無對應紀錄']
     ];
-    $('standards-fields').innerHTML = fields.map(([label,value]) => `<div><dt>${escape(label)}</dt><dd class="${value && value !== '--' ? 'score-value' : 'score-missing'}">${escape(value || '--')}</dd></div>`).join('');
+    $('standards-fields').innerHTML = fields.map(([label,value]) => `<div><dt>${escape(label)}</dt><dd class="${/^\d/.test(value) ? 'score-value' : 'score-missing'}">${escape(value)}</dd></div>`).join('');
     $('standards-weights').innerHTML = subjects.map(subject => {
-      const weight = s.weights[subject];
-      return `<tr><th scope="row">${subject}</th><td class="weight-pending">待公布</td><td class="${weight === null ? 'weight-unused' : 'weight-used'}">${weight === null ? '—' : `× ${Number(weight).toFixed(2)}`}</td></tr>`;
+      const weight116 = r.weights[subject];
+      const weight115 = s?.weights[subject];
+      return `<tr><th scope="row">${subject}</th><td class="${weight116 === null ? 'weight-unused' : 'weight-pending'}">${weight116 === null ? '—' : `× ${Number(weight116).toFixed(2)}`}</td><td class="${weight115 == null ? 'weight-unused' : 'weight-used'}">${!s ? '無對應' : weight115 === null ? '—' : `× ${Number(weight115).toFixed(2)}`}</td></tr>`;
     }).join('');
-    $('second-stage-review').innerHTML = `<ul>${s.secondStage.reviewItems.map(item => `<li>${escape(item)}</li>`).join('')}</ul>`;
-    $('second-stage-ratios').innerHTML = s.secondStage.scoringItems.map(({item,ratio}) => `<tr><th scope="row">${escape(item)}</th><td class="second-stage-pending">待公布</td><td class="${ratio ? 'second-stage-ratio' : 'second-stage-empty'}">${escape(ratio || '—')}</td></tr>`).join('');
-    $('tie-break-rows').innerHTML = s.secondStage.scoringItems.map(({item,tieBreakOrder}, index) => `<tr><th scope="row">${escape(tieBreakOrder ?? index + 1)}</th><td class="tie-break-pending">待公布</td><td>${escape(item)}</td></tr>`).join('');
-    $('standards-source').href = `data/115_第一階段最低篩選標準.pdf#page=${s.page}`;
-    $('standards-detail').href = `data/115_more_rule.pdf#page=${s.detailPage}`;
+    const review = items => items?.length ? `<ul>${items.map(item => `<li>${escape(item)}</li>`).join('')}</ul>` : '<span class="second-stage-empty">無對應紀錄</span>';
+    $('second-stage-review-116').innerHTML = review(r.secondStage.reviewItems);
+    $('second-stage-review-115').innerHTML = review(s?.secondStage.reviewItems);
+    const scored116 = r.secondStage.scoringItems;
+    const scored115 = s?.secondStage.scoringItems || [];
+    const items = [...new Set([...scored116.map(x => x.item), ...scored115.map(x => x.item)])];
+    const ratioCell = (entries,item,missing) => {
+      const entry = entries.find(x => x.item === item);
+      const value = missing ? '無對應' : entry ? entry.ratio || '—' : '未列';
+      return `<td class="${entry?.ratio ? 'second-stage-ratio' : 'second-stage-empty'}">${escape(value)}</td>`;
+    };
+    $('second-stage-ratios').innerHTML = items.map(item => `<tr><th scope="row">${escape(item)}</th>${ratioCell(scored116,item,false)}${ratioCell(scored115,item,!s)}</tr>`).join('');
+    const maxOrder = Math.max(0,...scored116.map(x => x.tieBreakOrder),...scored115.map(x => x.tieBreakOrder));
+    $('tie-break-rows').innerHTML = Array.from({length:maxOrder},(_,i) => {
+      const order = i + 1;
+      const item116 = scored116.find(x => x.tieBreakOrder === order)?.item || '—';
+      const item115 = s ? scored115.find(x => x.tieBreakOrder === order)?.item || '—' : '無對應';
+      return `<tr><th scope="row">${order}</th><td>${escape(item116)}</td><td>${escape(item115)}</td></tr>`;
+    }).join('');
+    $('standards-detail-116').href = `data/116_more_rule.pdf#page=${r.detailPage}`;
+    $('standards-source').hidden = !s;
+    $('standards-detail').hidden = !s;
+    if (s) {
+      $('standards-source').href = `data/115_第一階段最低篩選標準.pdf#page=${s.page}`;
+      $('standards-detail').href = `data/115_more_rule.pdf#page=${s.detailPage}`;
+    }
     const dialog = $('standards-dialog');
     if (dialog.showModal) dialog.showModal(); else dialog.setAttribute('open','');
   }
@@ -228,9 +251,16 @@
   }
 
   function exportCsv() {
-    const headers = ['116校系','學校','學校代碼','116參採科目','115參採科目','年度比較','115志願代碼','115第一階段學測最低篩選標準','APCS最低級分','APCS加權成績',...subjects.map(s => `115${s}權重`),'116複試評分項目','115複試評分項目','116甄試評分比率','115甄試評分比率','116同分參酌順序','115同分參酌順序','116原始PDF','115原始PDF'];
+    const headers = ['116校系','學校','學校代碼','116參採科目','115參採科目','年度比較','116志願代碼','115志願代碼','116第一階段學測最低篩選標準','115第一階段學測最低篩選標準','115 APCS最低級分','115 APCS加權成績',...subjects.map(s => `116${s}權重`),...subjects.map(s => `115${s}權重`),'116複試評分項目','115複試評分項目','116甄試評分比率','115甄試評分比率','116同分參酌順序','115同分參酌順序','116原始PDF','115原始PDF'];
     const quote = value => `"${String(value ?? '').replace(/"/g,'""')}"`;
-    const lines = [headers, ...current.map(p => [p.name,p.school,p.schoolCode,p.subjects.join('、'),p.previous?.subjects.join('、') || '',p.change,p.standard?.code || '',p.standard?.score || '',p.standard?.apcsLevel || '',p.standard?.apcsScore || '',...subjects.map(s => p.standard?.weights[s] ?? ''),'',p.standard?.secondStage.reviewItems.join('、') || '','',p.standard?.secondStage.scoringItems.map(({item,ratio}) => `${item}：${ratio || '—'}`).join('；') || '','',p.standard?.secondStage.scoringItems.map(({item,tieBreakOrder}, index) => `${tieBreakOrder ?? index + 1}. ${item}`).join('；') || '',p.pdf,p.previous?.pdf || ''])];
+    const lines = [headers, ...current.map(p => {
+      const r = p.rule116;
+      const s = p.standard;
+      const review = x => x?.reviewItems.join('、') || '';
+      const ratios = x => x?.scoringItems.map(({item,ratio}) => `${item}：${ratio || '—'}`).join('；') || '';
+      const order = x => x?.scoringItems.map(({item,tieBreakOrder}) => `${tieBreakOrder}. ${item}`).join('；') || '';
+      return [p.name,p.school,p.schoolCode,p.subjects.join('、'),p.previous?.subjects.join('、') || '',p.change,r.code,s?.code || '','尚未公告',s?.score || '',s?.apcsLevel || '',s?.apcsScore || '',...subjects.map(subject => r.weights[subject] ?? ''),...subjects.map(subject => s?.weights[subject] ?? ''),review(r.secondStage),review(s?.secondStage),ratios(r.secondStage),ratios(s?.secondStage),order(r.secondStage),order(s?.secondStage),p.pdf,p.previous?.pdf || ''];
+    })];
     const blob = new Blob(['\ufeff'+lines.map(row => row.map(quote).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a'); link.href = url; link.download = '116_115_四技申請入學參採科目比較.csv'; link.click();
