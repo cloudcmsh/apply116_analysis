@@ -99,11 +99,17 @@
       return `<tr><th scope="row">${order}</th><td>${escape(item116)}</td><td>${escape(item115)}</td></tr>`;
     }).join('');
     $('standards-detail-116').href = `${encodeURI(r.detailPdf)}#page=${r.detailPdfPage}`;
+    $('standards-detail-116').dataset.pdfY = r.detailY;
+    $('standards-detail-116').dataset.pdfCode = r.code;
     $('standards-source').hidden = !s;
     $('standards-detail').hidden = !s;
     if (s) {
       $('standards-source').href = `data/115_第一階段最低篩選標準.pdf#page=${s.page}`;
+      $('standards-source').dataset.pdfY = s.pageY;
+      $('standards-source').dataset.pdfCode = s.code;
       $('standards-detail').href = `${encodeURI(s.detailPdf)}#page=${s.detailPdfPage}`;
+      $('standards-detail').dataset.pdfY = s.detailY;
+      $('standards-detail').dataset.pdfCode = s.code;
     }
     const dialog = $('standards-dialog');
     if (dialog.showModal) dialog.showModal(); else dialog.setAttribute('open','');
@@ -123,6 +129,9 @@
   let pdfPageRequest = 0;
   let pdfjsPromise;
   let pdfFileUrl;
+  let pdfTargetPage = 0;
+  let pdfTargetY = 0;
+  let pdfTargetCode = '';
 
   function showPdfError(error) {
     $('document-page-status').textContent = 'PDF 載入失敗';
@@ -136,11 +145,13 @@
     if (!pdfDocument || generation !== pdfGeneration) return;
     const request = ++pdfPageRequest;
     pdfPageNumber = Math.max(1, Math.min(pdfDocument.numPages, pageNumber));
-    $('document-description').textContent = `第 ${pdfPageNumber} 頁`;
+    const targeted = pdfPageNumber === pdfTargetPage && pdfTargetY > 0;
+    $('document-description').textContent = `第 ${pdfPageNumber} 頁${targeted ? ` · 志願代碼 ${pdfTargetCode}` : ''}`;
     $('document-original').href = `${pdfFileUrl}#page=${pdfPageNumber}`;
     $('document-page-status').textContent = `第 ${pdfPageNumber}／${pdfDocument.numPages} 頁`;
     $('document-page-prev').disabled = pdfPageNumber === 1;
     $('document-page-next').disabled = pdfPageNumber === pdfDocument.numPages;
+    $('document-target-marker').hidden = true;
     if (pdfRenderTask) {
       pdfRenderTask.cancel();
       try { await pdfRenderTask.promise; } catch (_) { /* Cancelled render. */ }
@@ -154,22 +165,38 @@
       const scale = Math.min(2, availableWidth / base.width);
       const viewport = page.getViewport({scale});
       const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+      $('document-sheet').style.width = `${Math.round(viewport.width)}px`;
+      $('document-sheet').style.height = `${Math.round(viewport.height)}px`;
       canvas.width = Math.round(viewport.width * pixelRatio);
       canvas.height = Math.round(viewport.height * pixelRatio);
       canvas.style.width = `${Math.round(viewport.width)}px`;
       canvas.style.height = `${Math.round(viewport.height)}px`;
       pdfRenderTask = page.render({canvasContext: canvas.getContext('2d'), viewport, transform: pixelRatio === 1 ? null : [pixelRatio, 0, 0, pixelRatio, 0, 0]});
       await pdfRenderTask.promise;
-      if (generation === pdfGeneration && request === pdfPageRequest) $('document-page-canvas').setAttribute('aria-label', `PDF 第 ${pdfPageNumber} 頁`);
+      if (generation === pdfGeneration && request === pdfPageRequest) {
+        canvas.setAttribute('aria-label', `PDF 第 ${pdfPageNumber} 頁${targeted ? `，志願代碼 ${pdfTargetCode}` : ''}`);
+        const viewer = $('document-pdf-viewer');
+        if (targeted) {
+          const marker = $('document-target-marker');
+          const markerTop = Math.max(0, (pdfTargetY - 5) * scale);
+          marker.style.top = `${Math.round(markerTop)}px`;
+          marker.style.height = `${Math.max(16, Math.round(19 * scale))}px`;
+          marker.hidden = false;
+          viewer.scrollTop = Math.max(0, markerTop + 16 - viewer.clientHeight * .24);
+        } else viewer.scrollTop = 0;
+      }
     } catch (error) {
       if (error?.name !== 'RenderingCancelledException' && generation === pdfGeneration) showPdfError(error);
     }
   }
 
-  async function loadLocalPdf(url, pageNumber) {
+  async function loadLocalPdf(url, pageNumber, targetY = 0, targetCode = '') {
     const generation = ++pdfGeneration;
     pdfFileUrl = url.href.split('#')[0];
     pdfPageNumber = pageNumber;
+    pdfTargetPage = pageNumber;
+    pdfTargetY = targetY;
+    pdfTargetCode = targetCode;
     pdfRenderTask?.cancel();
     pdfRenderTask = undefined;
     const previousTask = pdfLoadingTask;
@@ -181,6 +208,7 @@
     $('document-page-next').disabled = true;
     $('document-page-retry').hidden = true;
     $('document-page-canvas').removeAttribute('aria-label');
+    $('document-target-marker').hidden = true;
     let lastError;
     for (let attempt = 0; attempt < 2; attempt++) {
       let task;
@@ -223,6 +251,9 @@
     if (pdfLoadingTask) pdfLoadingTask.destroy().catch(() => {});
     pdfLoadingTask = undefined;
     pdfDocument = undefined;
+    pdfTargetPage = 0;
+    pdfTargetY = 0;
+    pdfTargetCode = '';
     $('document-frame').removeAttribute('src');
     if (documentReturnFocus?.isConnected) documentReturnFocus.focus();
   }
@@ -245,7 +276,7 @@
     $('document-frame').hidden = localPdf;
     if (typeof dialog.showModal === 'function') dialog.showModal();
     else dialog.setAttribute('open','');
-    if (localPdf) loadLocalPdf(url, page);
+    if (localPdf) loadLocalPdf(url, page, Number(link.dataset.pdfY || 0), link.dataset.pdfCode || '');
     else $('document-frame').src = link.href;
   }
 
@@ -293,6 +324,6 @@
   $('document-dialog').addEventListener('cancel',e => {e.preventDefault();closeDocument();});
   $('document-page-prev').addEventListener('click',() => showPdfPage(pdfPageNumber - 1));
   $('document-page-next').addEventListener('click',() => showPdfPage(pdfPageNumber + 1));
-  $('document-page-retry').addEventListener('click',() => loadLocalPdf(new URL($('document-original').href), pdfPageNumber));
+  $('document-page-retry').addEventListener('click',() => loadLocalPdf(new URL($('document-original').href), pdfPageNumber, pdfTargetY, pdfTargetCode));
   render();
 })();
