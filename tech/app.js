@@ -67,7 +67,7 @@
     const r = p?.rule116;
     if (!r) return;
     $('standards-title').textContent = `${p.school} ${p.name}`;
-    $('standards-description').textContent = `116 志願代碼 ${r.code} · 詳細分則第 ${r.detailPage} 頁${s ? ` · 115 志願代碼 ${s.code}` : ' · 115 無對應紀錄'}`;
+    $('standards-description').textContent = `116 志願代碼 ${r.code} · 該校分則第 ${r.detailPdfPage} 頁${s ? ` · 115 志願代碼 ${s.code}` : ' · 115 無對應紀錄'}`;
     const fields = [
       ['115 學測成績最低篩選標準', s?.score || '無對應紀錄'],
       ['115 APCS 超額篩選最低標準（級分）', s?.apcsLevel || '無對應紀錄'],
@@ -98,12 +98,12 @@
       const item115 = s ? scored115.find(x => x.tieBreakOrder === order)?.item || '—' : '無對應';
       return `<tr><th scope="row">${order}</th><td>${escape(item116)}</td><td>${escape(item115)}</td></tr>`;
     }).join('');
-    $('standards-detail-116').href = `data/116_more_rule.pdf#page=${r.detailPage}`;
+    $('standards-detail-116').href = `${encodeURI(r.detailPdf)}#page=${r.detailPdfPage}`;
     $('standards-source').hidden = !s;
     $('standards-detail').hidden = !s;
     if (s) {
       $('standards-source').href = `data/115_第一階段最低篩選標準.pdf#page=${s.page}`;
-      $('standards-detail').href = `data/115_more_rule.pdf#page=${s.detailPage}`;
+      $('standards-detail').href = `${encodeURI(s.detailPdf)}#page=${s.detailPdfPage}`;
     }
     const dialog = $('standards-dialog');
     if (dialog.showModal) dialog.showModal(); else dialog.setAttribute('open','');
