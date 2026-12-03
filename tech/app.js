@@ -69,7 +69,6 @@
     $('standards-title').textContent = `${p.school} ${p.name}`;
     $('standards-description').textContent = `116 志願代碼 ${r.code} · 詳細分則第 ${r.detailPage} 頁${s ? ` · 115 志願代碼 ${s.code}` : ' · 115 無對應紀錄'}`;
     const fields = [
-      ['116 學測成績最低篩選標準', '尚未公告'],
       ['115 學測成績最低篩選標準', s?.score || '無對應紀錄'],
       ['115 APCS 超額篩選最低標準（級分）', s?.apcsLevel || '無對應紀錄'],
       ['115 APCS 超額篩選標準加權成績', s?.apcsScore || '無對應紀錄']
@@ -251,7 +250,7 @@
   }
 
   function exportCsv() {
-    const headers = ['116校系','學校','學校代碼','116參採科目','115參採科目','年度比較','116志願代碼','115志願代碼','116第一階段學測最低篩選標準','115第一階段學測最低篩選標準','115 APCS最低級分','115 APCS加權成績',...subjects.map(s => `116${s}權重`),...subjects.map(s => `115${s}權重`),'116複試評分項目','115複試評分項目','116甄試評分比率','115甄試評分比率','116同分參酌順序','115同分參酌順序','116原始PDF','115原始PDF'];
+    const headers = ['116校系','學校','學校代碼','116參採科目','115參採科目','年度比較','116志願代碼','115志願代碼','115第一階段學測最低篩選標準','115 APCS最低級分','115 APCS加權成績',...subjects.map(s => `116${s}權重`),...subjects.map(s => `115${s}權重`),'116複試評分項目','115複試評分項目','116甄試評分比率','115甄試評分比率','116同分參酌順序','115同分參酌順序','116原始PDF','115原始PDF'];
     const quote = value => `"${String(value ?? '').replace(/"/g,'""')}"`;
     const lines = [headers, ...current.map(p => {
       const r = p.rule116;
@@ -259,7 +258,7 @@
       const review = x => x?.reviewItems.join('、') || '';
       const ratios = x => x?.scoringItems.map(({item,ratio}) => `${item}：${ratio || '—'}`).join('；') || '';
       const order = x => x?.scoringItems.map(({item,tieBreakOrder}) => `${tieBreakOrder}. ${item}`).join('；') || '';
-      return [p.name,p.school,p.schoolCode,p.subjects.join('、'),p.previous?.subjects.join('、') || '',p.change,r.code,s?.code || '','尚未公告',s?.score || '',s?.apcsLevel || '',s?.apcsScore || '',...subjects.map(subject => r.weights[subject] ?? ''),...subjects.map(subject => s?.weights[subject] ?? ''),review(r.secondStage),review(s?.secondStage),ratios(r.secondStage),ratios(s?.secondStage),order(r.secondStage),order(s?.secondStage),p.pdf,p.previous?.pdf || ''];
+      return [p.name,p.school,p.schoolCode,p.subjects.join('、'),p.previous?.subjects.join('、') || '',p.change,r.code,s?.code || '',s?.score || '',s?.apcsLevel || '',s?.apcsScore || '',...subjects.map(subject => r.weights[subject] ?? ''),...subjects.map(subject => s?.weights[subject] ?? ''),review(r.secondStage),review(s?.secondStage),ratios(r.secondStage),ratios(s?.secondStage),order(r.secondStage),order(s?.secondStage),p.pdf,p.previous?.pdf || ''];
     })];
     const blob = new Blob(['\ufeff'+lines.map(row => row.map(quote).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
     const url = URL.createObjectURL(blob);
