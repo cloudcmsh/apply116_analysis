@@ -101,6 +101,7 @@
     $('standards-detail-116').href = `${encodeURI(r.detailPdf)}#page=${r.detailPdfPage}`;
     $('standards-detail-116').dataset.pdfY = r.detailY;
     $('standards-detail-116').dataset.pdfCode = r.code;
+    $('standards-detail-116').dataset.pdfNameRect = r.detailNameRect.join(',');
     $('standards-source').hidden = !s;
     $('standards-detail').hidden = !s;
     if (s) {
@@ -110,6 +111,7 @@
       $('standards-detail').href = `${encodeURI(s.detailPdf)}#page=${s.detailPdfPage}`;
       $('standards-detail').dataset.pdfY = s.detailY;
       $('standards-detail').dataset.pdfCode = s.code;
+      $('standards-detail').dataset.pdfNameRect = s.detailNameRect.join(',');
     }
     const dialog = $('standards-dialog');
     if (dialog.showModal) dialog.showModal(); else dialog.setAttribute('open','');
@@ -132,6 +134,7 @@
   let pdfTargetPage = 0;
   let pdfTargetY = 0;
   let pdfTargetCode = '';
+  let pdfTargetRect = null;
 
   function showPdfError(error) {
     $('document-page-status').textContent = 'PDF 載入失敗';
@@ -151,6 +154,7 @@
     $('document-page-status').textContent = `第 ${pdfPageNumber}／${pdfDocument.numPages} 頁`;
     $('document-page-prev').disabled = pdfPageNumber === 1;
     $('document-page-next').disabled = pdfPageNumber === pdfDocument.numPages;
+    $('document-name-marker').hidden = true;
     if (pdfRenderTask) {
       pdfRenderTask.cancel();
       try { await pdfRenderTask.promise; } catch (_) { /* Cancelled render. */ }
@@ -164,6 +168,8 @@
       const scale = Math.min(2, availableWidth / base.width);
       const viewport = page.getViewport({scale});
       const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+      $('document-sheet').style.width = `${Math.round(viewport.width)}px`;
+      $('document-sheet').style.height = `${Math.round(viewport.height)}px`;
       canvas.width = Math.round(viewport.width * pixelRatio);
       canvas.height = Math.round(viewport.height * pixelRatio);
       canvas.style.width = `${Math.round(viewport.width)}px`;
@@ -174,7 +180,15 @@
         canvas.setAttribute('aria-label', `PDF 第 ${pdfPageNumber} 頁${targeted ? `，志願代碼 ${pdfTargetCode}` : ''}`);
         const viewer = $('document-pdf-viewer');
         if (targeted) {
-          const targetTop = Math.max(0, (pdfTargetY - 5) * scale);
+          if (pdfTargetRect) {
+            const marker = $('document-name-marker');
+            marker.style.left = `${Math.round(pdfTargetRect[0] * scale)}px`;
+            marker.style.top = `${Math.round(pdfTargetRect[1] * scale)}px`;
+            marker.style.width = `${Math.round((pdfTargetRect[2] - pdfTargetRect[0]) * scale)}px`;
+            marker.style.height = `${Math.round((pdfTargetRect[3] - pdfTargetRect[1]) * scale)}px`;
+            marker.hidden = false;
+          }
+          const targetTop = Math.max(0, (pdfTargetRect ? pdfTargetRect[1] : pdfTargetY - 5) * scale);
           viewer.scrollTop = Math.max(0, targetTop + 16 - viewer.clientHeight * .24);
         } else viewer.scrollTop = 0;
       }
@@ -183,13 +197,14 @@
     }
   }
 
-  async function loadLocalPdf(url, pageNumber, targetY = 0, targetCode = '') {
+  async function loadLocalPdf(url, pageNumber, targetY = 0, targetCode = '', targetRect = null) {
     const generation = ++pdfGeneration;
     pdfFileUrl = url.href.split('#')[0];
     pdfPageNumber = pageNumber;
     pdfTargetPage = pageNumber;
     pdfTargetY = targetY;
     pdfTargetCode = targetCode;
+    pdfTargetRect = targetRect;
     pdfRenderTask?.cancel();
     pdfRenderTask = undefined;
     const previousTask = pdfLoadingTask;
@@ -201,6 +216,7 @@
     $('document-page-next').disabled = true;
     $('document-page-retry').hidden = true;
     $('document-page-canvas').removeAttribute('aria-label');
+    $('document-name-marker').hidden = true;
     let lastError;
     for (let attempt = 0; attempt < 2; attempt++) {
       let task;
@@ -246,6 +262,7 @@
     pdfTargetPage = 0;
     pdfTargetY = 0;
     pdfTargetCode = '';
+    pdfTargetRect = null;
     $('document-frame').removeAttribute('src');
     if (documentReturnFocus?.isConnected) documentReturnFocus.focus();
   }
@@ -268,7 +285,9 @@
     $('document-frame').hidden = localPdf;
     if (typeof dialog.showModal === 'function') dialog.showModal();
     else dialog.setAttribute('open','');
-    if (localPdf) loadLocalPdf(url, page, Number(link.dataset.pdfY || 0), link.dataset.pdfCode || '');
+    const rect = link.dataset.pdfNameRect?.split(',').map(Number);
+    const targetRect = rect?.length === 4 && rect.every(Number.isFinite) ? rect : null;
+    if (localPdf) loadLocalPdf(url, page, Number(link.dataset.pdfY || 0), link.dataset.pdfCode || '', targetRect);
     else $('document-frame').src = link.href;
   }
 
@@ -316,6 +335,6 @@
   $('document-dialog').addEventListener('cancel',e => {e.preventDefault();closeDocument();});
   $('document-page-prev').addEventListener('click',() => showPdfPage(pdfPageNumber - 1));
   $('document-page-next').addEventListener('click',() => showPdfPage(pdfPageNumber + 1));
-  $('document-page-retry').addEventListener('click',() => loadLocalPdf(new URL($('document-original').href), pdfPageNumber, pdfTargetY, pdfTargetCode));
+  $('document-page-retry').addEventListener('click',() => loadLocalPdf(new URL($('document-original').href), pdfPageNumber, pdfTargetY, pdfTargetCode, pdfTargetRect));
   render();
 })();
