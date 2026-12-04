@@ -151,7 +151,6 @@
     $('document-page-status').textContent = `第 ${pdfPageNumber}／${pdfDocument.numPages} 頁`;
     $('document-page-prev').disabled = pdfPageNumber === 1;
     $('document-page-next').disabled = pdfPageNumber === pdfDocument.numPages;
-    $('document-target-marker').hidden = true;
     if (pdfRenderTask) {
       pdfRenderTask.cancel();
       try { await pdfRenderTask.promise; } catch (_) { /* Cancelled render. */ }
@@ -165,8 +164,6 @@
       const scale = Math.min(2, availableWidth / base.width);
       const viewport = page.getViewport({scale});
       const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-      $('document-sheet').style.width = `${Math.round(viewport.width)}px`;
-      $('document-sheet').style.height = `${Math.round(viewport.height)}px`;
       canvas.width = Math.round(viewport.width * pixelRatio);
       canvas.height = Math.round(viewport.height * pixelRatio);
       canvas.style.width = `${Math.round(viewport.width)}px`;
@@ -177,12 +174,8 @@
         canvas.setAttribute('aria-label', `PDF 第 ${pdfPageNumber} 頁${targeted ? `，志願代碼 ${pdfTargetCode}` : ''}`);
         const viewer = $('document-pdf-viewer');
         if (targeted) {
-          const marker = $('document-target-marker');
-          const markerTop = Math.max(0, (pdfTargetY - 5) * scale);
-          marker.style.top = `${Math.round(markerTop)}px`;
-          marker.style.height = `${Math.max(16, Math.round(19 * scale))}px`;
-          marker.hidden = false;
-          viewer.scrollTop = Math.max(0, markerTop + 16 - viewer.clientHeight * .24);
+          const targetTop = Math.max(0, (pdfTargetY - 5) * scale);
+          viewer.scrollTop = Math.max(0, targetTop + 16 - viewer.clientHeight * .24);
         } else viewer.scrollTop = 0;
       }
     } catch (error) {
@@ -208,7 +201,6 @@
     $('document-page-next').disabled = true;
     $('document-page-retry').hidden = true;
     $('document-page-canvas').removeAttribute('aria-label');
-    $('document-target-marker').hidden = true;
     let lastError;
     for (let attempt = 0; attempt < 2; attempt++) {
       let task;

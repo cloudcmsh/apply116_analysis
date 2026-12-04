@@ -12,7 +12,7 @@
 
 ## 本機檢視
 
-在這個資料夾執行 `python -m http.server 8000`，再開啟 `http://localhost:8000/`。首頁資料由本機 `data/programs.js` 載入；兩年的「簡章計分規則」與「校系詳細簡章」使用 `data/` 內的 PDF。校系詳細連結會開啟 `data/115_more/` 或 `data/116_more/` 內的該校分割檔，跳至校系所在頁面，並在站內檢視器捲到、標出對應志願代碼的位置。站內檢視器使用隨網站提供的 PDF.js（授權條款見 `vendor/LICENSE.pdfjs.txt`），可在手機顯示指定頁碼。
+在這個資料夾執行 `python -m http.server 8000`，再開啟 `http://localhost:8000/`。首頁資料由本機 `data/programs.js` 載入；兩年的「簡章計分規則」與「校系詳細簡章」使用 `data/` 內的 PDF。校系詳細連結會開啟 `data/115_more/` 或 `data/116_more/` 內的該校分割檔，跳至校系所在頁面，並在站內檢視器捲到對應志願代碼的位置。站內檢視器使用隨網站提供的 PDF.js（授權條款見 `vendor/LICENSE.pdfjs.txt`），可在手機顯示指定頁碼。
 
 ## 資料範圍
 
